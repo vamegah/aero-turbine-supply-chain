@@ -1,0 +1,19 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aero-turbine-app
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: aero-turbine-app
+  template:
+    metadata:
+      labels:
+        app: aero-turbine-app
+    spec:
+      containers:
+      - name: aero-turbine-app
+        image: aero-turbine-app:latest
+        ports:
+        - containerPort: 8000

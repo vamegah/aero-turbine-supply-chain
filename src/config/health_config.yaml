@@ -1,0 +1,41 @@
+# Health check configuration
+
+health_checks:
+  timeout_seconds: 10
+  retry_attempts: 3
+  critical_components:
+    - api_service
+    - database
+    - azure_openai
+    - key_vault
+
+# API configuration
+
+api:
+  base_url: "https://localhost:8000"
+  endpoints:
+    health: "/health"
+    detailed: "/api/v1/monitoring/dashboard"
+    metrics: "/api/v1/monitoring/system"
+
+# External dependencies configuration
+
+external_dependencies:
+  - name: "Azure OpenAI"
+    url: "https://management.azure.com"
+    timeout: 5
+  - name: "Azure Cosmos DB"
+    url: "https://cosmos.azure.com"
+    timeout: 5
+  - name: "Azure Key Vault"
+    url: "https://vault.azure.net"
+    timeout: 5
+
+# Thresholds for health checks
+
+thresholds:
+  response_time_ms: 5000
+  success_rate_percent: 90
+  cpu_percent: 85
+  memory_percent: 90
+  disk_percent: 90

@@ -1,0 +1,227 @@
+name: Quality Checks
+
+on:
+  pull_request:
+    branches: [ main, develop ]
+  workflow_dispatch:  # Manual trigger
+
+jobs:
+  code-quality:
+    name: Enhanced Quality Checks
+    runs-on: ubuntu-latest
+    
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+    
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.10'
+    
+    - name: Install Poetry
+      run: |
+        curl -sSL https://install.python-poetry.org | python3 -
+        echo "$HOME/.local/bin" >> $GITHUB_PATH
+    
+    - name: Install dependencies
+      run: poetry install --with dev
+    
+    - name: Run Pylint
+      run: |
+        poetry run pylint src/ --exit-zero --rcfile=.pylintrc
+    
+    - name: Run Radon for complexity
+      run: |
+        poetry run radon cc src/ -a -nc
+        poetry run radon mi src/ -n B
+    
+    - name: Run Pyroma for packaging check
+      run: poetry run pyroma .
+    
+    - name: Check for security vulnerabilities
+      run: |
+        poetry run safety check --full-report
+        poetry run pip-audit
+    
+    - name: Documentation check
+      run: |
+        poetry run pydocstyle src/ --convention=google
+    
+    - name: Check for dead code
+      run: poetry run vulture src/ --min-confidence 80
+    
+    - name: Generate quality report
+      run: |
+        echo "# Code Quality Report" > quality_report.md
+        echo "## Generated on $(date)" >> quality_report.md
+        echo "" >> quality_report.md
+        echo "### Summary" >> quality_report.md
+        echo "- **Repository**: ${{ github.repository }}" >> quality_report.md
+        echo "- **Branch**: ${{ github.ref }}" >> quality_report.md
+        echo "- **Commit**: ${{ github.sha }}" >> quality_report.md
+        echo "" >> quality_report.md
+        
+        # Collect metrics
+        echo "### Metrics" >> quality_report.md
+        echo '```' >> quality_report.md
+        poetry run radon raw src/ >> quality_report.md
+        echo '```' >> quality_report.md
+    
+    - name: Upload quality report
+      uses: actions/upload-artifact@v3
+      with:
+        name: quality-report
+        path: quality_report.md
+
+  dependency-check:
+    name: Dependency Health
+    runs-on: ubuntu-latest
+    
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.10'
+    
+    - name: Install Poetry
+      run: |
+        curl -sSL https://install.python-poetry.org | python3 -
+        echo "$HOME/.local/bin" >> $GITHUB_PATH
+    
+    - name: Check for outdated dependencies
+      run: |
+        poetry show --outdated --no-interaction
+    
+    - name: Check dependency licenses
+      run: |
+        poetry run pip-licenses --format=markdown > licenses.md
+    
+    - name: Generate dependency graph
+      run: |
+        poetry show --tree
+    
+    - name: Upload dependency reports
+      uses: actions/upload-artifact@v3
+      with:
+        name: dependency-reports
+        path: |
+          licenses.md
+          poetry.lock
+
+  performance-benchmark:
+    name: Performance Benchmark
+    runs-on: ubuntu-latest
+    
+    env:
+      PYTHONHASHSEED: 0
+    
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.10'
+    
+    - name: Install Poetry
+      run: |
+        curl -sSL https://install.python-poetry.org | python3 -
+        echo "$HOME/.local/bin" >> $GITHUB_PATH
+    
+    - name: Install dependencies
+      run: poetry install
+    
+    - name: Run performance benchmarks
+      run: |
+        cd examples/notebook_demos/
+        poetry run python -c "
+        import sys
+        sys.path.append('..')
+        from performance_benchmark import PerformanceBenchmark
+        import asyncio
+        
+        benchmark = PerformanceBenchmark()
+        
+        print('Running performance benchmarks...')
+        workloads = benchmark.create_workload(10)
+        
+        # Sequential
+        seq_time = asyncio.run(benchmark.benchmark_sequential(workloads))
+        print(f'Sequential time: {seq_time:.2f}s')
+        
+        # Parallel
+        workloads = benchmark.create_workload(10)
+        par_time = asyncio.run(benchmark.benchmark_parallel(workloads))
+        print(f'Parallel time: {par_time:.2f}s')
+        
+        print(f'Speedup: {seq_time/par_time:.2f}x')
+        "
+    
+    - name: Run memory profiling
+      run: |
+        poetry run python -m memory_profiler examples/benchmarks/memory_profile.py
+    
+    - name: Generate performance report
+      run: |
+        echo "# Performance Report" > performance_report.md
+        echo "" >> performance_report.md
+        echo "## System Load Test" >> performance_report.md
+        echo "- **Test Time**: $(date)" >> performance_report.md
+        echo "- **Runner**: ${{ runner.os }}" >> performance_report.md
+        echo "" >> performance_report.md
+        echo '```bash' >> performance_report.md
+        poetry run python -c "import platform; print(f'Python: {platform.python_version()}')" >> performance_report.md
+        poetry run python -c "import sys; print(f'Platform: {sys.platform}')" >> performance_report.md
+        echo '```' >> performance_report.md
+    
+    - name: Upload performance report
+      uses: actions/upload-artifact@v3
+      with:
+        name: performance-report
+        path: performance_report.md
+
+  api-documentation:
+    name: API Documentation
+    runs-on: ubuntu-latest
+    
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.10'
+    
+    - name: Install Poetry
+      run: |
+        curl -sSL https://install.python-poetry.org | python3 -
+        echo "$HOME/.local/bin" >> $GITHUB_PATH
+    
+    - name: Install dependencies
+      run: poetry install
+    
+    - name: Generate OpenAPI specification
+      run: |
+        poetry run python -c "
+        from src.api.endpoints.workflow_endpoints import app
+        import json
+        
+        with open('openapi.json', 'w') as f:
+            json.dump(app.openapi(), f, indent=2)
+        "
+    
+    - name: Generate API documentation
+      run: |
+        poetry run python -m pdoc src.api.endpoints --html --output-dir api-docs
+    
+    - name: Deploy documentation to GitHub Pages
+      if: github.ref == 'refs/heads/main'
+      uses: peaceiris/actions-gh-pages@v3
+      with:
+        github_token: ${{ secrets.GITHUB_TOKEN }}
+        publish_dir: ./api-docs
+        keep_files: false

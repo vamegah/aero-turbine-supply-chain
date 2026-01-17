@@ -1,0 +1,48 @@
+monitoring:
+  collection_interval: 60
+  retention_days: 30
+  # Alert thresholds for monitoring (customize as needed)
+  alert_thresholds:
+    response_time_ms: 5000        # Maximum acceptable response time in milliseconds
+    error_rate_percent: 5         # Maximum acceptable error rate percentage
+    llm_token_rate: 1000          # Maximum LLM token rate per minute
+    workflow_timeout_rate: 10     # Maximum workflow timeout rate per hour
+    cpu_percent: 80               # Maximum CPU usage percentage
+    memory_percent: 90            # Maximum memory usage percentage
+
+  error_handling:
+    retry_attempts: 3
+    retry_interval_seconds: 10
+    notify_on_failure: true
+    escalation_policy: "email, teams"
+
+azure:
+  monitor:
+    # Provide your Azure Log Analytics workspace ID here
+    workspace_id: "your-log-analytics-workspace-id"  # TODO: Replace with actual workspace ID
+    # Provide your Azure resource ID here
+    resource_id: "/subscriptions/<subscription-id>/resourceGroups/<resource-group>/providers/Microsoft.Web/sites/<app-name>"  # TODO: Replace with actual resource ID
+
+  application_insights:
+    # Provide your Application Insights connection string here
+    connection_string: "your-application-insights-connection-string"  # TODO: Replace with actual connection string
+
+alerts:
+  enabled: true
+  channels:
+    email: "team@aeroturbine.com"
+    teams_webhook: "https://your-teams-webhook-url"
+    slack_webhook: "https://your-slack-webhook-url"
+  
+  rules:
+    - name: "High Error Rate"
+      condition: "error_rate_percent > 10"
+      severity: "Critical"
+    
+    - name: "Slow Response Time"
+      condition: "response_time_ms > 10000"
+      severity: "Warning"
+    
+    - name: "LLM Token Limit"
+      condition: "total_tokens_used > 100000"
+      severity: "Warning"
